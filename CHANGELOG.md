@@ -6,6 +6,86 @@ the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added — Phase 3b.5 acceptance (PHASE_3_TO_5_PLAN.md:224-235)
+
+Phase 3b.5 ships the universal acceptance tests for the Phase 3 chain
+(3b.1 cultures / 3b.2 religion / 3b.3 kinship / 3b.4 languages). Most
+acceptance checkpoints already live as per-phase tests; 3b.5 adds the
+two that didn't fit cleanly into their parent phase module and routes
+the other three through the orchestrator:
+
+1. **3b.1 culture drift variance** (NEW): `test_culture_attribute_
+   variance_not_mode_collapsed` confirms culture attribute vectors
+   are not mode-collapsed across N seeds (20 seeds at SMALL); at
+   least 4 distinct quantized vectors per seed (allows for biome
+   clustering from `CULTURE_BIOME_BIAS_TABLE`).
+2. **3b.2 religion chi-square** (per-phase routing): re-routed via
+   `tests/test_religion.py::test_arid_water_ritual_frequency_
+   exceeds_other_biomes` (20 seeds at SMALL); arid-biome religions
+   must have higher water-ritual frequency than non-arid.
+3. **3b.3 kinship distribution** (per-phase routing): re-routed via
+   `tests/test_kinship.py::test_kinship_distribution_not_single_
+   dominant` (uses `KINSHIP_MAX_DOMINANT_SYSTEM_FRACTION = 0.60`) +
+   `..._covers_multiple_systems`; no single `KinshipSystem` captures
+   > 60% across 20 seeds, at least 3 of 5 systems surface.
+4. **3b.4 IPA validity** (per-phase routing): re-routed via `tests/
+   test_languages.py::test_phonotactic_validity_passes_threshold`
+   (uses `LANGUAGE_PHONOTACTIC_VALIDITY_RATIO = 0.90`); ≥ 90% of
+   root-language words parse against the language's phonotactic rules.
+5. **3b.4 + 3b.5 cognate rate after split** (NEW per plan-ack Q5):
+   `test_language_family_cognate_rate_after_split` confirms after
+   one binary split per root, sibling languages share ≥ 60% cognate
+   rate (the v1 acceptance threshold from
+   `RESEARCH/LANGUAGE_GENERATION.md`).
+
+Top-level orchestrator (`test_all_four_phase_acceptance_gates_pass_at_seed_42`)
+runs all 5 gates in-process at the canonical `--seed 42 LARGE` run
+and asserts a clean pass for the PR receipt block. Empirical
+verification captures root/culture/language/family counts at LARGE
+(seed 42): 36 cultures, 108 languages (36 roots × 2 children),
+72 family edges (binary split per root per plan-ack Q3), world_id
+`9d75e7103b52704b48ce77071a22a586` stable across 3a.2 → 3b.5.
+
+New tests:
+- `tests/test_acceptance_3b5.py` (3 tests):
+  - `test_culture_attribute_variance_not_mode_collapsed` (NEW)
+  - `test_language_family_cognate_rate_after_split` (NEW)
+  - `test_all_four_phase_acceptance_gates_pass_at_seed_42` (NEW
+    orchestrator; routes to per-phase empirical probes).
+
+### Receipts — Phase 3b.5 acceptance (verified at PR tip)
+
+- 27 + 402 = 429 tests passing (3 new in `test_acceptance_3b5.py`
+  + 402 prior + 24 from 3b.4 already merged).
+- ruff check src tests: All checks passed.
+- mypy --strict src/world_factory: Success, no issues found in 26
+  source files.
+- `world-factory demo --seed 42 --scale small` × 2: byte-equal at
+  14451 bytes, md5 `f842cf6ea4998e350f0537f04a70e09e`, world_id
+  `c0993c8e4754815753595d602be36611`, schema 16.0.0, model_version
+  phase-3b.4, is_valid=True (unchanged from 3b.4 — no source changes
+  in 3b.5; the md5 is the 3b.4 receipt).
+- Empirical 20-seed verification at SMALL (3b.5 acceptance window):
+  - All 5 acceptance gates green (culture variance, religion
+    chi-square, kinship single-dominant, kinship coverage, language
+    family cognate rate).
+  - IPA validity ≥ 0.90 across all root languages at seed 42 LARGE.
+
+### Cross-phase integration
+
+Phase 4 polities (next milestone) will consume:
+- 3b.1 `cultures.cultures` for culture-level polity behavior shaping.
+- 3b.2 `religions.religions` for state religion tracking.
+- 3b.3 `kinship.lineages` for founder-polity chains.
+- 3b.4 `languages.languages` for polity official language.
+- 3b.5 acceptance gates as the quality bar Phase 4 must maintain
+  (no mode-collapse; biome-conditioned distributions hold).
+- 3b.4 `languages.families` family graph for polity language-of-rule.
+
+Phase 5 causal graph will replay `events.events` (3a.5 / 3b.1 / 3b.2
+/ 3b.3) + `kinship.lineages` + `languages.families` for individual
++ lineage + language divergence causal chains.
+
 ### Added — Phase 3b.4 languages adoption (PHASE_3_TO_5_PLAN.md:209-222)
 
 - `world_factory.language` module: `build_languages(world)` constructs
